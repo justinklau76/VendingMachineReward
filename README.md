@@ -1,6 +1,6 @@
 # Modeling Reward and Reversal Learning
 
-**Justin Lau | Computational Neuroscience Project**
+**Computational Neuroscience Project**
 
 ## Overview
 
