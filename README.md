@@ -1,123 +1,99 @@
-# EEG Alpha Oscillations: Eyes Open vs. Eyes Closed
+# Modeling Reward and Reversal Learning
 
 **Justin Lau | Computational Neuroscience Project**
 
 ## Overview
 
-I used publicly available electroencephalography (EEG) recordings to investigate how closing the eyes affects alpha oscillations. I wanted to understand how a change in sensory input relates to measurable patterns of brain activity and learn how to process and analyze real EEG data using Python.
+I developed a Python simulation to explore how an agent learns from rewards and adjusts its decisions when the environment changes. I was interested in how computational models can help explain learning, decision-making, and behavioral flexibility.
 
-This exploratory project attempts to reproduce a well-known neuroscience finding: alpha activity often becomes stronger over the back of the scalp when the eyes are closed. I also compared changes across four scalp regions and examined differences between individual participants.
+The model uses two hypothetical vending machines that provide rewards with different probabilities. The simulated agent must learn which machine is more rewarding through trial and error. Halfway through the experiment, the reward probabilities switch, requiring the agent to adapt.
 
-## Research questions and hypotheses
+## Research questions
 
-1. Does occipital alpha power increase when participants close their eyes?
-2. Is the relative increase larger at occipital electrodes than at frontal electrodes?
+- How does the learning rate affect how quickly an agent adjusts to changes in reward probabilities?
+- How does the tendency to choose the currently preferred option affect performance before and after a reward reversal?
 
-I expected alpha power to increase when the eyes were closed, with a larger increase in the occipital region.
+I expected higher learning rates to help agents adjust more quickly after the reversal. I also expected agents that favored the better-valued option more strongly to make more optimal choices, although this could make exploration more difficult.
 
-## Background
+## Model and methods
 
-EEG measures electrical voltage differences using electrodes placed on the scalp. Alpha oscillations are rhythmic patterns of activity in the 8–13 Hz frequency range. They are commonly associated with relaxed wakefulness and tend to be especially noticeable over the back of the scalp when visual input is reduced.
+Each simulated agent begins with an estimated reward value of 0.5 for both machines. The true reward probabilities are:
 
-To measure alpha activity, I used power spectral density (PSD), which describes how the power of a signal is distributed across frequencies. The area under the PSD curve between 8 and 13 Hz estimates alpha-band power.
+| Trials | Machine A | Machine B |
+|---|---:|---:|
+| 1–100 | 80% | 20% |
+| 101–200 | 20% | 80% |
 
-## Dataset
+After each choice, the agent receives a reward of 1 or no reward (0). It compares the outcome with its expected reward to calculate a **reward prediction error**:
 
-I used the [PhysioNet EEG Motor Movement/Imagery Dataset](https://physionet.org/content/eegmmidb/1.0.0/), which contains EEG recordings from 109 participants collected using 64 scalp electrodes at a sampling rate of 160 Hz.
+```text
+Prediction error = Actual reward − Expected reward
+Updated value = Previous value + α × Prediction error
+```
 
-For this pilot analysis, I selected participants 1–5 and used their approximately one-minute baseline recordings:
+Only the value of the machine that was chosen is updated. The learning rate, **α (alpha)**, determines how much the agent changes its expectation after each outcome. A higher alpha places more weight on recent outcomes.
 
-- Run 1: eyes open
-- Run 2: eyes closed
+The model uses a **softmax choice rule** to convert the two estimated values into probabilities of choosing each machine. The inverse temperature, **β (beta)**, controls how strongly the agent favors the machine with the higher estimated value. Lower beta encourages more random exploration, while higher beta favors exploitation of the currently preferred option.
 
-Three participants (2, 4 and 5) had sufficient usable data in both conditions. Participants 1 and 3 were excluded because at least one recording contained fewer than five usable four-second windows.
-
-## Methods
-
-I performed the analysis in Python using MNE, NumPy, pandas, SciPy and Matplotlib.
-
-### Signal processing
-
-1. Downloaded and loaded the EEG recordings through MNE.
-2. Applied a 1–40 Hz bandpass filter to reduce slow drift and high-frequency noise.
-3. Applied an average EEG reference by subtracting the average electrode voltage at each time point.
-4. Selected 12 electrodes grouped into four scalp regions:
-
-   | Region | Electrodes |
-   |---|---|
-   | Occipital | O1, Oz, O2 |
-   | Parietal | P3, Pz, P4 |
-   | Central | C3, Cz, C4 |
-   | Frontal | F3, Fz, F4 |
-
-5. Split each recording into nonoverlapping four-second windows. Rejected any window with a peak-to-peak voltage above 300 µV or below 1 µV in any selected channel. Required at least five usable windows per recording.
-6. Estimated PSD using Welch's method with 640-sample segments, giving frequency bins spaced 0.25 Hz apart.
-7. Integrated the PSD from 8 to 13 Hz to calculate absolute alpha power in µV². Averaged the three electrode values for each region.
-
-### Statistical analysis
-
-Because each participant completed both conditions, I used a paired comparison. For every participant and region, I calculated the natural logarithm of the closed/open alpha-power ratio. This expresses change relative to each participant's starting alpha level and reduces the influence of differences in baseline power.
-
-I used two-sided one-sample t-tests to determine whether the mean log change differed from zero. The primary test examined occipital power, while the second test compared the occipital and frontal log changes within each participant.
-
-I converted the mean log changes and their 95% confidence intervals back to ratios for easier interpretation. I also calculated Cohen's d_z, a standardized effect size for paired measurements.
+I compared five combinations of alpha and beta. Each setting included 200 simulated agents, and each agent completed 200 trials, for a total of 1,000 simulated runs and 200,000 choices. I measured the proportion of choices that selected the machine with the higher true reward probability before and after the reversal. The simulation uses a fixed random seed of 2027.
 
 ## Results
 
-| Comparison | Ratio | 95% confidence interval | p-value | Cohen's d_z |
-|---|---:|---:|---:|---:|
-| Occipital: eyes closed / eyes open | 9.32 | 0.11–772.34 | 0.162 | 1.25 |
-| Occipital change / frontal change | 2.27 | 0.78–6.63 | 0.081 | 1.91 |
+The following results were reproduced by executing the simulation with the original parameters and random seed.
 
-All three included participants showed increased occipital alpha power when their eyes were closed. On average, the geometric mean closed/open ratio was 9.32 for occipital power, compared with 6.25 for parietal, 3.22 for central and 4.09 for frontal power.
+| Alpha | Beta | Before reversal | After reversal | SD before | SD after |
+|---:|---:|---:|---:|---:|---:|
+| 0.05 | 4 | 78.8% | 66.0% | 4.4 pp | 5.7 pp |
+| 0.20 | 4 | 85.9% | 82.4% | 4.4 pp | 5.3 pp |
+| 0.60 | 4 | 86.1% | 84.9% | 5.1 pp | 6.3 pp |
+| 0.20 | 1 | 63.0% | 61.6% | 5.3 pp | 5.6 pp |
+| 0.20 | 10 | 95.4% | 90.6% | 2.6 pp | 4.0 pp |
 
-![Average occipital power spectrum for eyes-open and eyes-closed recordings](figures/power_spectrum.png)
+Values represent the average percentage of optimal choices across agents in each 100-trial phase. SD is the standard deviation across simulated agents, expressed in percentage points (pp).
 
-The average occipital power spectrum shows a prominent peak within the alpha frequency band in the eyes-closed condition.
+At a fixed beta of 4, the agents with higher learning rates achieved better average performance after the reversal. Agents with alpha = 0.05 adapted more slowly because their reward estimates changed less after each trial.
 
-![Individual changes in occipital alpha power](figures/participant_responses.png)
+At a fixed alpha of 0.20, increasing beta generally improved the percentage of optimal choices in this simulation. The setting alpha = 0.20 and beta = 10 produced the highest average performance both before and after the reversal among the settings tested.
 
-The size of the response differed substantially between participants.
+The learning curves show a temporary drop in optimal choices when the reward probabilities switch, followed by recovery as agents learn which machine is now more rewarding. The plotted curves use a trailing 15-trial moving average.
 
-![Closed/open alpha-power ratios by scalp region](figures/regional_comparison.png)
+These results demonstrate how differences in learning and choice parameters can affect behavior in a controlled computational model. They do not establish that the same parameter settings are optimal for real people.
 
-Although the observed changes were consistent with my hypotheses, neither statistical test reached the conventional significance threshold of p < 0.05. Both confidence intervals include a ratio of 1, which represents no difference. Therefore, the results suggest a pattern but do not establish a reliable population-level effect.
+## Connection to neuroscience
 
-## Limitations and next steps
+Reward prediction error is a useful concept in computational neuroscience because it describes how expectations change when an outcome is better or worse than predicted. Reversal learning also provides a simple way to study behavioral flexibility, or the ability to adjust decisions when circumstances change.
 
-- Only three participants passed the quality checks, so the estimates are highly uncertain and may not represent the full dataset.
-- Eye movements, muscle activity and other artifacts may still affect EEG readings even after filtering and window rejection.
-- The recordings were collected in a fixed order, so the eyes-open and eyes-closed comparison may also reflect changes over time.
-- Scalp electrodes reflect electrical activity measured at the scalp; they cannot precisely identify the brain structures generating it.
+This project is a simplified model of these processes. It does not simulate specific neurons or measure dopamine, and it does not use human behavioral or clinical data.
 
-My next step would be to extend the same analysis to all available participants, review the reasons for exclusions, and test whether different artifact-rejection thresholds produce similar findings.
+## Limitations and future work
 
-## Reproducing the analysis
+- Only five parameter combinations and one reward schedule were tested.
+- The results depend on the assumptions of the model and the simulated environment.
+- The pre- and post-reversal averages do not directly measure the number of trials required to adapt.
+- Future work could test additional parameter combinations, run multiple independent seeds, measure adaptation time and compare simulated behavior with real experimental data.
 
-1. Open [EEG_Alpha_Analysis.ipynb](EEG_Alpha_Analysis.ipynb) in Google Colab.
-2. Use a fresh Python runtime and install the package versions listed in [requirements.txt](requirements.txt) for the closest match to the original analysis. The notebook's first cell installs MNE.
-3. Run the remaining cells in order. Internet access is required because MNE downloads the EEG recordings from PhysioNet.
-4. Review the generated figures and CSV files. The final cell creates a ZIP archive of the results and figures for download in Colab.
+## How to reproduce the experiment
 
-The notebook currently analyzes participants 1–5. The original package versions are recorded in requirements.txt.
+1. Open [Reward_learning_withdefexp.ipynb](Reward_learning_withdefexp.ipynb) in Google Colab or Jupyter.
+2. Make sure NumPy and Matplotlib are installed. The verification used NumPy 2.3.5 and Matplotlib 3.10.8.
+3. For a portable output folder, change the output path in the first cell to:
 
-## Repository contents
+   ```python
+   OUT = Path("results")
+   OUT.mkdir(exist_ok=True)
+   ```
 
-| File or folder | Description |
-|---|---|
-| `EEG_Alpha_Analysis.ipynb` | EEG processing, statistical analysis and visualization |
-| `requirements.txt` | Python package versions |
-| `figures/` | Raw EEG example, power spectrum, individual responses and regional comparison |
-| `results/participant_alpha_power.csv` | Alpha power for each included participant and condition |
-| `results/exclusions.csv` | Excluded participants and reasons |
-| `results/statistical_summary.csv` | Effect estimates, confidence intervals, p-values and effect sizes |
-| `LICENSE` | MIT license for repository code |
+4. Run all existing cells. They define the agent and the experiment but do not start the experiment.
+5. Add and run a new final code cell:
 
-## References
+   ```python
+   experiment()
+   ```
 
-- [PhysioNet: EEG Motor Movement/Imagery Dataset](https://physionet.org/content/eegmmidb/1.0.0/)
-- [MNE-Python: EEGBCI dataset loader](https://mne.tools/stable/generated/mne.datasets.eegbci.load_data.html)
-- [MNE-Python: Frequency and time-frequency analysis](https://mne.tools/stable/auto_tutorials/time-freq/index.html)
-- [SciPy: One-sample t-test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_1samp.html)
+The experiment generates `results/summary.csv` and `results/learning_curves.png`. Repeating the experiment with the same seed and software environment reproduces the same summary.
 
-This project uses existing public data; the original EEG recordings are available from PhysioNet.
+## Repository files
+
+- [Reward_learning.ipynb](Reward_learning.ipynb): the original reward-learning agent.
+- [Reward_learning_withdefexp.ipynb](Reward_learning_withdefexp.ipynb): the expanded simulation that compares learning rates and choice strategies.
+
